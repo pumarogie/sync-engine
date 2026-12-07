@@ -103,6 +103,25 @@ bun run --filter @sync/web dev
 | `POSTGRES_PORT` | `55432` | docker compose |
 | `VITE_POWERSYNC_URL` / `VITE_COLLAB_URL` | `http://<host>:8080` / `ws://<host>:1234` | web |
 
+## Deploy
+
+| Piece | Where | Config |
+| --- | --- | --- |
+| web + api | Vercel (Bun runtime; `api/index.ts` re-exports the bundled `apps/api/src/vercel.ts`) | `vercel.json` |
+| Postgres 18 | Neon via Vercel Marketplace, logical replication enabled | `DATABASE_URL` |
+| Redis | Redis Cloud via Vercel Marketplace | `REDIS_URL` |
+| collab | Fly.io | `apps/collab/fly.toml`, `apps/collab/Dockerfile` |
+| PowerSync | PowerSync Cloud | `infra/powersync-cloud/` |
+
+Vercel env: `JWT_PRIVATE_JWK` (RS256 private JWK), `VITE_POWERSYNC_URL`, `VITE_COLLAB_URL`. Fly secrets: `DATABASE_URL`, `REDIS_URL`, `JWKS_URL`.
+PowerSync connects as `powersync_role` (a `REPLICATION` login role; create it before `db:migrate` so the migration grants it `SELECT`).
+
+```sh
+vercel deploy --prod
+fly deploy . --config apps/collab/fly.toml
+POWERSYNC_DATABASE_PASSWORD=... powersync deploy --directory infra/powersync-cloud
+```
+
 ## Checks
 
 ```sh

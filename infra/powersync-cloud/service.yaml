@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://unpkg.com/@powersync/cli-schemas@latest/json-schema/service-config.json
+# PowerSync Cloud instance for the Vercel deployment. Deploy: powersync deploy --directory infra/powersync-cloud
+_type: cloud
+name: sync-engine
+region: eu
+
+replication:
+  connections:
+    - type: postgresql
+      uri: postgresql://powersync_role@ep-polished-art-aqyihnx5.c-8.us-east-1.aws.neon.tech:5432/neondb
+      password:
+        secret: !env POWERSYNC_DATABASE_PASSWORD
+      sslmode: verify-full
+
+client_auth:
+  jwks_uri: https://sync-engine-one.vercel.app/api/auth/jwks
+  additional_audiences: ["powersync"]
