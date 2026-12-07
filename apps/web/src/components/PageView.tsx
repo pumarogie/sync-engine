@@ -1,14 +1,15 @@
 import { usePowerSync, useQuery } from "@powersync/react";
 import { compareRank, DEMO_USERS, rankAfter, type DemoUserId } from "@sync/shared";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Comments } from "./Comments.tsx";
 import { createNode, deleteNode, setProp, subscribeDatabaseRows, updateNode, type NodeRow } from "../data.ts";
 
 const Editor = lazy(() => import("./Editor.tsx").then((m) => ({ default: m.Editor })));
 
-type Props = { nodeId: string; userId: DemoUserId; online: boolean; canEdit: boolean; onSelect: (id: string) => void };
+type Props = { nodeId: string; userId: DemoUserId; online: boolean; canEdit: boolean; isOwner: boolean; onSelect: (id: string) => void };
 type Node = NodeRow & { id: string };
 
-export function PageView({ nodeId, userId, online, canEdit, onSelect }: Props) {
+export function PageView({ nodeId, userId, online, canEdit, isOwner, onSelect }: Props) {
   const db = usePowerSync();
   const { data, isLoading } = useQuery<Node>("SELECT * FROM nodes WHERE id = ?", [nodeId]);
   const node = data[0];
@@ -40,6 +41,7 @@ export function PageView({ nodeId, userId, online, canEdit, onSelect }: Props) {
           <Editor key={`${userId}:${node.id}`} nodeId={node.id} userId={userId} online={online} readOnly={!canEdit} />
         </Suspense>
       )}
+      <Comments nodeId={node.id} workspaceId={node.workspace_id!} userId={userId} canEdit={canEdit} isOwner={isOwner} />
     </article>
   );
 }

@@ -111,7 +111,7 @@ function Workspace({ userId, online }: SessionProps) {
       />
       <main className="main">
         {nodeId ? (
-          <PageView key={nodeId} nodeId={nodeId} userId={userId} online={online} canEdit={canEdit} onSelect={open} />
+          <PageView key={nodeId} nodeId={nodeId} userId={userId} online={online} canEdit={canEdit} isOwner={workspace.role === "owner"} onSelect={open} />
         ) : (
           <div className="empty">Select or create a page.</div>
         )}
