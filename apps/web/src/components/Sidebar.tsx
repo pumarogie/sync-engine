@@ -1,5 +1,5 @@
 import { usePowerSync, useQuery } from "@powersync/react";
-import { compareRank, DEMO_USERS, rankAfter, rankBetween, ROLES, type DemoUserId, type NodeKind, type Role } from "@sync/shared";
+import { compareRank, DEMO_USERS, mentionsIn, rankAfter, rankBetween, ROLES, type DemoUserId, type NodeKind, type Role } from "@sync/shared";
 import { useEffect, useMemo, useState } from "react";
 import { api, createNode, deleteNode, ensureSearchIndex, getToken, updateNode } from "../data.ts";
 import { ftsQuery } from "../search.ts";
@@ -124,6 +124,7 @@ export function Sidebar(props: Props) {
           <button onClick={() => create(null, "database")}>＋ New database</button>
         </div>
       )}
+      <Mentions userId={props.userId} workspaceId={props.workspace.id} onSelect={props.onSelect} />
       <Members userId={props.userId} workspaceId={props.workspace.id} isOwner={props.workspace.role === "owner"} />
     </aside>
   );
@@ -149,6 +150,34 @@ function SearchResults({ workspaceId, query, onSelect }: { workspaceId: string; 
         </div>
       ))}
     </div>
+  );
+}
+
+/** Open comments by others that @mention the current user. LIKE prefilters; mentionsIn is exact. */
+function Mentions({ userId, workspaceId, onSelect }: { userId: DemoUserId; workspaceId: string; onSelect: (id: string) => void }) {
+  const { data } = useQuery<{ id: string; node_id: string; author_id: string; body: string; title: string }>(
+    `SELECT c.id, c.node_id, c.author_id, c.body, n.title FROM comment c JOIN nodes n ON n.id = c.node_id
+     WHERE n.workspace_id = ? AND n.deleted_at IS NULL AND c.resolved_at IS NULL AND c.author_id != ? AND c.body LIKE ?
+     ORDER BY c.created_at DESC LIMIT 50`,
+    [workspaceId, userId, `%@${userId}%`],
+  );
+  const mentions = data.filter((c) => mentionsIn(c.body).includes(userId));
+  if (mentions.length === 0) return null;
+  return (
+    <section className="inbox" aria-label="Mentions">
+      <h4>
+        Mentions <span className="count">{mentions.length}</span>
+      </h4>
+      {mentions.map((c) => (
+        <div key={c.id} className="tree-row" onClick={() => onSelect(c.node_id)}>
+          <span className="icon">💬</span>
+          <span className="label">
+            {DEMO_USERS[c.author_id as DemoUserId]?.name ?? c.author_id} in {c.title || "Untitled"}
+            <small>{c.body}</small>
+          </span>
+        </div>
+      ))}
+    </section>
   );
 }
 
