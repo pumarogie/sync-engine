@@ -15,7 +15,15 @@ const extensions: Extension[] = [postgresPersistence(db)];
 if (redisUrl) {
   const url = new URL(redisUrl);
   extensions.push(
-    new Redis({ host: url.hostname, port: Number(url.port || 6379), options: { password: url.password || undefined } }),
+    new Redis({
+      host: url.hostname,
+      port: Number(url.port || 6379),
+      options: {
+        username: url.username || undefined,
+        password: url.password || undefined,
+        tls: url.protocol === "rediss:" ? {} : undefined,
+      },
+    }),
   );
 } else {
   console.warn("[collab] REDIS_URL empty: running single-instance without Redis fan-out or revocation");
