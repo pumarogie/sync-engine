@@ -82,6 +82,25 @@ export const nodes = pgTable(
   ],
 );
 
+// Synced. Workspace is reached through the node; author_id is always the uploader (JWT sub).
+export const comment = pgTable(
+  "comment",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    authorId: text("author_id").notNull(),
+    body: text("body").notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true, mode: "string" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("comment_node_idx").on(t.nodeId, t.createdAt),
+    check("comment_body_ck", sql`length(${t.body}) between 1 and 4000`),
+  ],
+);
+
 export const docSnapshots = pgTable("doc_snapshots", {
   nodeId: uuid("node_id")
     .primaryKey()
@@ -115,4 +134,5 @@ export const processedMutations = pgTable(
 );
 
 export type Node = typeof nodes.$inferSelect;
+export type Comment = typeof comment.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
