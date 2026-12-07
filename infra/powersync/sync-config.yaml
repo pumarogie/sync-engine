@@ -30,3 +30,13 @@ streams:
       WHERE kind = 'db_row'
         AND parent_id = subscription.parameter('database_id')
         AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.user_id())
+
+  # Comments on every node in the user's workspaces; always synced so the mentions inbox works offline.
+  comments:
+    auto_subscribe: true
+    query: |
+      SELECT * FROM comment
+      WHERE node_id IN (
+        SELECT id FROM nodes
+        WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.user_id())
+      )
