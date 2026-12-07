@@ -1,3 +1,7 @@
+import type { DemoUserId } from "@sync/shared";
+
+export const USER_COLORS: Record<DemoUserId, string> = { alice: "#e8590c", bob: "#1c7ed6", charlie: "#2f9e44" };
+
 export type Peer = { clientId: number; name: string; color: string };
 
 export function samePeers(a: Peer[], b: Peer[]): boolean {
