@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "bunVersion": "1.x",
+  "framework": null,
+  "installCommand": "bun install",
+  "buildCommand": "bun run --filter @sync/web build && bun build apps/api/src/vercel.ts --target bun --outfile apps/api/dist/vercel.js",
+  "outputDirectory": "apps/web/dist",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]
+}
