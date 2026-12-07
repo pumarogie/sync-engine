@@ -55,16 +55,40 @@ export const nodeFieldsSchema = z
   .strict();
 export type NodeFields = z.infer<typeof nodeFieldsSchema>;
 
-export const crudEntrySchema = z.object({
+export const COMMENT_MAX_LENGTH = 4000;
+
+/** Clients may send author_id/created_at from local SQLite; the server ignores both. */
+export const commentFieldsSchema = z
+  .object({
+    node_id: z.uuid(),
+    author_id: z.string(),
+    body: z.string().trim().min(1).max(COMMENT_MAX_LENGTH),
+    resolved_at: z.string().nullable(),
+    created_at: z.string().nullable(),
+  })
+  .partial()
+  .strict();
+export type CommentFields = z.infer<typeof commentFieldsSchema>;
+
+const crudBase = {
   mutationId: z.string().min(1).max(200),
   op: z.enum(["PUT", "PATCH", "DELETE"]),
-  table: z.literal("nodes"),
   id: z.uuid(),
-  data: nodeFieldsSchema.optional(),
   /** Previous column values (PowerSync trackPrevious) - the base for the three-way merge. */
   old: z.record(z.string(), z.unknown()).optional(),
-});
+};
+
+export const nodeEntrySchema = z.object({ ...crudBase, table: z.literal("nodes"), data: nodeFieldsSchema.optional() });
+export const commentEntrySchema = z.object({ ...crudBase, table: z.literal("comment"), data: commentFieldsSchema.optional() });
+export const crudEntrySchema = z.discriminatedUnion("table", [nodeEntrySchema, commentEntrySchema]);
+export type NodeEntry = z.infer<typeof nodeEntrySchema>;
+export type CommentEntry = z.infer<typeof commentEntrySchema>;
 export type CrudEntry = z.infer<typeof crudEntrySchema>;
+
+/** `@userId` tokens in a comment body. */
+export function mentionsIn(body: string): string[] {
+  return [...new Set([...body.matchAll(/(?<![\w@])@([a-z0-9_-]+)/gi)].map((m) => m[1]!.toLowerCase()))];
+}
 
 export const uploadBatchSchema = z.object({ entries: z.array(crudEntrySchema).min(1).max(1000) });
 export type UploadBatch = z.infer<typeof uploadBatchSchema>;
