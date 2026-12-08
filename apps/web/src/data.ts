@@ -64,8 +64,14 @@ const nodes = new Table(
   { indexes: { by_workspace: ["workspace_id"], by_parent: ["parent_id"], by_hlc: ["hlc_updated_at"] }, trackPrevious: true, ignoreEmptyUpdates: true },
 );
 
-export const schema = new Schema({ workspaces, workspace_members, nodes });
+const comment = new Table(
+  { node_id: column.text, author_id: column.text, body: column.text, resolved_at: column.text, created_at: column.text },
+  { indexes: { by_node: ["node_id", "created_at"] } },
+);
+
+export const schema = new Schema({ workspaces, workspace_members, nodes, comment });
 export type NodeRow = (typeof schema)["types"]["nodes"];
+export type CommentRow = (typeof schema)["types"]["comment"] & { id: string };
 
 export function openDatabase(userId: DemoUserId) {
   return new PowerSyncDatabase({
@@ -198,4 +204,22 @@ export function setProp(db: Db, id: string, key: string, value: string) {
 
 export function deleteNode(db: Db, id: string) {
   return db.execute(`UPDATE nodes SET deleted_at = ?, hlc_updated_at = ? WHERE id = ?`, [new Date().toISOString(), tick(), id]);
+}
+
+export async function addComment(db: Db, nodeId: string, authorId: string, body: string) {
+  await db.execute(`INSERT INTO comment (id, node_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)`, [
+    crypto.randomUUID(),
+    nodeId,
+    authorId,
+    body.trim(),
+    new Date().toISOString(),
+  ]);
+}
+
+export function setCommentResolved(db: Db, id: string, resolved: boolean) {
+  return db.execute(`UPDATE comment SET resolved_at = ? WHERE id = ?`, [resolved ? new Date().toISOString() : null, id]);
+}
+
+export function deleteComment(db: Db, id: string) {
+  return db.execute(`DELETE FROM comment WHERE id = ?`, [id]);
 }

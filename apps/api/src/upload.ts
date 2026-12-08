@@ -1,5 +1,5 @@
-import { nodes, processedMutations, workspaceMembers, type Db, type Tx } from "@sync/db";
-import { packHlc, parseHlc, type CrudEntry, type Role, type UploadResult } from "@sync/shared";
+import { comment, nodes, processedMutations, workspaceMembers, type Db, type Tx } from "@sync/db";
+import { packHlc, parseHlc, type CommentEntry, type CrudEntry, type NodeEntry, type Role, type UploadResult } from "@sync/shared";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { mergeNode, type NodeState } from "./merge.ts";
 
@@ -19,10 +19,14 @@ export async function roleIn(tx: Tx | Db, workspaceId: string, userId: string): 
 type Roles = Map<string, Promise<Role | null>>;
 
 /** One membership lookup per workspace per upload transaction. */
-async function assertCanWrite(tx: Tx, roles: Roles, workspaceId: string, userId: string) {
+function cachedRole(tx: Tx, roles: Roles, workspaceId: string, userId: string): Promise<Role | null> {
   let pending = roles.get(workspaceId);
   if (!pending) roles.set(workspaceId, (pending = roleIn(tx, workspaceId, userId)));
-  const role = await pending;
+  return pending;
+}
+
+async function assertCanWrite(tx: Tx, roles: Roles, workspaceId: string, userId: string) {
+  const role = await cachedRole(tx, roles, workspaceId, userId);
   if (!role || !WRITE_ROLES.includes(role)) throw new Rejection(`role ${role ?? "none"} cannot write workspace ${workspaceId}`);
 }
 
@@ -64,7 +68,7 @@ function assertClock(hlc: string | undefined, now: number): string {
   return hlc;
 }
 
-async function applyEntry(tx: Tx, roles: Roles, userId: string, entry: CrudEntry, now: number) {
+async function applyNode(tx: Tx, roles: Roles, userId: string, entry: NodeEntry, now: number) {
   const [current] = await tx.select().from(nodes).where(eq(nodes.id, entry.id)).for("update");
   const data = entry.data ?? {};
 
@@ -146,10 +150,59 @@ async function applyEntry(tx: Tx, roles: Roles, userId: string, entry: CrudEntry
   }
 }
 
+/**
+ * Any member (viewers included) may comment. Only the author or a workspace owner may delete, and only
+ * the author or a writer may resolve. Body and node are immutable once created.
+ */
+async function applyComment(tx: Tx, roles: Roles, userId: string, entry: CommentEntry, now: number) {
+  const [current] = await tx
+    .select({ authorId: comment.authorId, nodeId: comment.nodeId, body: comment.body, workspaceId: nodes.workspaceId })
+    .from(comment)
+    .innerJoin(nodes, eq(nodes.id, comment.nodeId))
+    .where(eq(comment.id, entry.id))
+    .for("update", { of: comment });
+  const data = entry.data ?? {};
+
+  if (entry.op === "DELETE") {
+    if (!current) return;
+    const role = await cachedRole(tx, roles, current.workspaceId, userId);
+    if (current.authorId !== userId && role !== "owner") throw new Rejection("only the author or an owner can delete a comment");
+    await tx.delete(comment).where(eq(comment.id, entry.id));
+    return;
+  }
+
+  const resolvedAt = data.resolved_at ? new Date(now).toISOString() : null;
+
+  if (!current) {
+    if (entry.op === "PATCH") throw new Rejection(`comment ${entry.id} not found`);
+    if (!data.node_id || !data.body) throw new Rejection("node_id and body are required");
+    if (data.author_id && data.author_id !== userId) throw new Rejection("author_id must be the uploader");
+    const [node] = await tx.select({ workspaceId: nodes.workspaceId }).from(nodes).where(eq(nodes.id, data.node_id));
+    if (!node) throw new Rejection(`node ${data.node_id} not found`);
+    if (!(await cachedRole(tx, roles, node.workspaceId, userId))) throw new Rejection("not a member of this workspace");
+    await tx.insert(comment).values({ id: entry.id, nodeId: data.node_id, authorId: userId, body: data.body, resolvedAt });
+    return;
+  }
+
+  const role = await cachedRole(tx, roles, current.workspaceId, userId);
+  if (!role) throw new Rejection("not a member of this workspace");
+  if ((data.node_id && data.node_id !== current.nodeId) || (data.body !== undefined && data.body !== current.body)) {
+    throw new Rejection("comment node and body are immutable");
+  }
+  if (data.resolved_at === undefined) return;
+  if (current.authorId !== userId && !WRITE_ROLES.includes(role)) throw new Rejection(`role ${role} cannot resolve others' comments`);
+  await tx.update(comment).set({ resolvedAt }).where(eq(comment.id, entry.id));
+}
+
+function applyEntry(tx: Tx, roles: Roles, userId: string, entry: CrudEntry, now: number) {
+  return entry.table === "nodes" ? applyNode(tx, roles, userId, entry, now) : applyComment(tx, roles, userId, entry, now);
+}
+
 /** Locks every row a batch touches in id order, so overlapping concurrent batches cannot deadlock. */
 async function lockRows(tx: Tx, entries: CrudEntry[]) {
   const ids = new Set<string>();
   for (const e of entries) {
+    if (e.table !== "nodes") continue;
     ids.add(e.id);
     if (e.data?.parent_id) ids.add(e.data.parent_id);
   }

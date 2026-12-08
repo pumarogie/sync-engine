@@ -9,10 +9,9 @@ import type { AbstractPowerSyncDatabase } from "@powersync/web";
 import { useEffect, useRef, useState } from "react";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
-import { backoffMs, isTransientDenial, samePeers, type Peer } from "../collab.ts";
+import { backoffMs, isTransientDenial, samePeers, USER_COLORS, type Peer } from "../collab.ts";
 import { COLLAB_URL, getToken } from "../data.ts";
 
-const COLORS: Record<DemoUserId, string> = { alice: "#e8590c", bob: "#1c7ed6", charlie: "#2f9e44" };
 type Session = { doc: Y.Doc; provider: HocuspocusProvider };
 
 type Props = { nodeId: string; userId: DemoUserId; online: boolean; readOnly: boolean };
@@ -58,7 +57,7 @@ export function Editor({ nodeId, userId, online, readOnly }: Props) {
         stopWatch ??= watchUploaded(db, nodeId, reauthenticate);
       },
     });
-    provider.awareness?.setLocalStateField("user", { name: DEMO_USERS[userId].name, color: COLORS[userId] });
+    provider.awareness?.setLocalStateField("user", { name: DEMO_USERS[userId].name, color: USER_COLORS[userId] });
     setSession({ doc, provider });
     return () => {
       clearTimeout(retry);
@@ -90,7 +89,7 @@ function CollabEditor({ session, userId, readOnly, status }: { session: Session;
         Collaboration.configure({ document: session.doc }),
         CollaborationCaret.configure({
           provider: session.provider,
-          user: { name: DEMO_USERS[userId].name, color: COLORS[userId] },
+          user: { name: DEMO_USERS[userId].name, color: USER_COLORS[userId] },
         }),
       ],
     },

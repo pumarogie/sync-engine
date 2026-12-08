@@ -92,3 +92,33 @@ button:hover { background: var(--hover); }
 .db .row-actions { white-space: nowrap; width: 1%; }
 .db .row-actions button { color: var(--muted); }
 .db .link { margin-top: 6px; }
+
+.comments { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.comments-header { display: flex; align-items: center; justify-content: space-between; }
+.comments-header h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.count { font-size: 11px; font-weight: 500; background: var(--sidebar); border-radius: 999px; padding: 0 7px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.comment { display: flex; gap: 10px; padding: 8px 6px; border-radius: 6px; }
+.comment.resolved { opacity: 0.55; }
+.comment-main { flex: 1; min-width: 0; }
+.comment-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.comment-meta time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.comment-meta button { font-size: 12px; color: var(--muted); opacity: 0; transition: opacity 120ms ease; }
+.comment:hover .comment-meta button, .comment-meta button:focus-visible { opacity: 1; }
+@media (hover: none) { .comment-meta button { opacity: 1; } }
+.comment-body { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+.mention { color: var(--accent); background: #e7f1fc; border-radius: 3px; padding: 0 3px; font-weight: 500; }
+.mention.me { background: #fff3bf; color: var(--text); }
+.composer { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.composer-input { position: relative; display: flex; flex-direction: column; }
+.composer textarea { font: inherit; resize: vertical; min-height: 56px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: none; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.composer textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #2383e222; }
+.composer .send { align-self: flex-end; background: var(--accent); color: #fff; padding: 4px 12px; border-radius: 6px; font-weight: 500; transition: transform 140ms ease-out, opacity 120ms ease; }
+.composer .send:active { transform: scale(0.97); }
+.composer .send:disabled { opacity: 0.4; cursor: default; }
+.composer .send:hover { background: var(--accent); }
+.mention-menu { position: absolute; top: 100%; left: 0; z-index: 10; margin: 4px 0 0; padding: 4px; list-style: none; min-width: 220px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0000001a; }
+.mention-menu li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.mention-menu li.active { background: var(--hover); }
+.avatar.sm { width: 18px; height: 18px; font-size: 10px; }
+.inbox { display: flex; flex-direction: column; border-top: 1px solid var(--border); padding-top: 8px; }
+.inbox h4 { margin: 0 0 4px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); display: flex; gap: 6px; align-items: center; }

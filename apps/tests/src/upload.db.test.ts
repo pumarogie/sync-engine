@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { nodes, processedMutations, workspaceMembers, workspaces } from "@sync/db";
 import { connectTestDb } from "./db.ts";
-import { packHlc, rankAfter, type CrudEntry } from "@sync/shared";
+import { packHlc, rankAfter, type NodeEntry } from "@sync/shared";
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { applyUpload, pruneProcessedMutations, wouldCreateCycle } from "@sync/api/upload";
 import { schema, type Db } from "@sync/db";
@@ -33,19 +33,19 @@ describe.skipIf(!db)("applyUpload against Postgres", async () => {
     await db.$close();
   });
 
-  const put = (id: string, data: Record<string, unknown>, n: string): CrudEntry => ({
+  const put = (id: string, data: Record<string, unknown>, n: string): NodeEntry => ({
     mutationId: mid(n),
     op: "PUT",
     table: "nodes",
     id,
-    data: { workspace_id: workspaceId, kind: "page", rank: rankAfter(null), title: "t", hlc_updated_at: hlc(Date.now()), ...data } as CrudEntry["data"],
+    data: { workspace_id: workspaceId, kind: "page", rank: rankAfter(null), title: "t", hlc_updated_at: hlc(Date.now()), ...data } as NodeEntry["data"],
   });
-  const patch = (id: string, data: Record<string, unknown>, n: string, old?: Record<string, unknown>): CrudEntry => ({
+  const patch = (id: string, data: Record<string, unknown>, n: string, old?: Record<string, unknown>): NodeEntry => ({
     mutationId: mid(n),
     op: "PATCH",
     table: "nodes",
     id,
-    data: data as CrudEntry["data"],
+    data: data as NodeEntry["data"],
     old,
   });
   const get = async (id: string) => (await db.select().from(nodes).where(eq(nodes.id, id)))[0]!;
