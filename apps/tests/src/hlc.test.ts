@@ -98,3 +98,20 @@ describe("persistentClock", () => {
     expect(storage.getItem("k")).toBe(t);
   });
 });
+
+test("HLC counter overflow preserves ordering on send and receive", () => {
+  const full = { ts: 100, counter: 36 ** 5 - 1, node: "a" };
+  const expected = { ts: 101, counter: 0, node: "a" };
+  expect(nextHlc(full, 100)).toEqual(expected);
+  expect(receiveHlc(full, full, 100)).toEqual(expected);
+  expect(packHlc(expected) > packHlc(full)).toBe(true);
+  expect(() => packHlc({ ...full, ts: 10 ** 15 })).toThrow();
+});
+
+test("a failed clock write leaves the last persisted value usable", () => {
+  const storage = { getItem: () => null, setItem: () => { throw new Error("storage full"); } };
+  const clock = persistentClock(storage, "local");
+  expect(() => clock.tick(100)).toThrow("storage full");
+  Object.assign(storage, { setItem: () => {} });
+  expect(parseHlc(clock.tick(100)).counter).toBe(0);
+});

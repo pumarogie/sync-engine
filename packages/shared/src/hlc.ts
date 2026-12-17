@@ -4,11 +4,12 @@
 export type Hlc = { ts: number; counter: number; node: string };
 
 const TS_WIDTH = 15;
+const MAX_TS = 10 ** TS_WIDTH - 1;
 const COUNTER_WIDTH = 5;
 const MAX_COUNTER = 36 ** COUNTER_WIDTH - 1;
 
 export function packHlc({ ts, counter, node }: Hlc): string {
-  if (!Number.isSafeInteger(ts) || ts < 0) throw new Error(`invalid HLC ts: ${ts}`);
+  if (!Number.isSafeInteger(ts) || ts < 0 || ts > MAX_TS) throw new Error(`invalid HLC ts: ${ts}`);
   if (!Number.isInteger(counter) || counter < 0 || counter > MAX_COUNTER) throw new Error(`invalid HLC counter: ${counter}`);
   if (!node || node.includes(":")) throw new Error(`invalid HLC node: ${node}`);
   return `${String(ts).padStart(TS_WIDTH, "0")}:${counter.toString(36).padStart(COUNTER_WIDTH, "0")}:${node}`;
@@ -26,10 +27,18 @@ export function isHlc(value: unknown): value is string {
   return typeof value === "string" && HLC_RE.test(value);
 }
 
+function advance(ts: number, counter: number, node: string): Hlc {
+  if (counter > MAX_COUNTER) {
+    if (ts >= MAX_TS) throw new Error("HLC range exhausted");
+    return { ts: ts + 1, counter: 0, node };
+  }
+  return { ts, counter, node };
+}
+
 /** Local event or send. */
 export function nextHlc(prev: Hlc, now: number = Date.now()): Hlc {
   if (now > prev.ts) return { ts: now, counter: 0, node: prev.node };
-  return { ts: prev.ts, counter: prev.counter + 1, node: prev.node };
+  return advance(prev.ts, prev.counter + 1, prev.node);
 }
 
 /** Merge a remote clock into the local one. Throws if the remote is too far ahead of wall time. */
@@ -41,7 +50,7 @@ export function receiveHlc(local: Hlc, remote: Hlc, now: number = Date.now(), ma
   else if (ts === local.ts) counter = local.counter + 1;
   else if (ts === remote.ts) counter = remote.counter + 1;
   else counter = 0;
-  return { ts, counter, node: local.node };
+  return advance(ts, counter, local.node);
 }
 
 export function compareHlc(a: string, b: string): -1 | 0 | 1 {
@@ -58,9 +67,9 @@ export function persistentClock(storage: ClockStorage, node: string, key = "hlc-
   const saved = storage.getItem(key);
   let clock: Hlc = saved && isHlc(saved) ? { ...parseHlc(saved), node } : { ts: 0, counter: 0, node };
   const set = (next: Hlc) => {
-    clock = next;
-    const packed = packHlc(clock);
+    const packed = packHlc(next);
     storage.setItem(key, packed);
+    clock = next;
     return packed;
   };
   return {
